@@ -78,6 +78,15 @@ public class SecurityConfig {
                     "/actuator/health/**"
                 ).permitAll()
 
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/swagger-ui.html",
+                    "/swagger-ui/**",
+                    "/v3/api-docs",
+                    "/v3/api-docs/**",
+                    "/v3/api-docs.yaml"
+                ).permitAll()
+
                 .requestMatchers("/api/admin/**")
                     .hasRole("ADMIN")
 
@@ -95,3 +104,4 @@ public class SecurityConfig {
         return http.build();
     }
 }
+
