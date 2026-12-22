@@ -54,7 +54,7 @@ public class TransactionService {
             DepositRequest request,
             String idempotencyKey) {
 
-        User user = getCurrentUser(email);
+        User user = getCurrentUserForUpdate(email);
         validateKey(idempotencyKey);
 
         BigDecimal amount = validateAmount(request.amount());
@@ -94,7 +94,7 @@ public class TransactionService {
             WithdrawalRequest request,
             String idempotencyKey) {
 
-        User user = getCurrentUser(email);
+        User user = getCurrentUserForUpdate(email);
         validateKey(idempotencyKey);
 
         BigDecimal amount = validateAmount(request.amount());
@@ -134,7 +134,7 @@ public class TransactionService {
             TransferRequest request,
             String idempotencyKey) {
 
-        User user = getCurrentUser(email);
+        User user = getCurrentUserForUpdate(email);
         validateKey(idempotencyKey);
 
         BigDecimal amount = validateAmount(request.amount());
@@ -331,6 +331,17 @@ public class TransactionService {
         return existing;
     }
 
+    private User getCurrentUserForUpdate(String email) {
+
+        return userRepository.findByEmailForUpdate(email)
+                .filter(User::isEnabled)
+                .filter(user -> user.getRole() == Role.CUSTOMER)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Customer unavailable"
+                ));
+    }
+
     private User getCurrentUser(String email) {
 
         return userRepository.findByEmail(email)
@@ -453,4 +464,3 @@ public class TransactionService {
         );
     }
 }
-
