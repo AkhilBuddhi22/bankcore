@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import {
   ShieldCheck,
   LogOut,
+  Menu,
+  X,
   LayoutDashboard,
   Activity,
   CheckCircle2,
@@ -29,6 +31,7 @@ import type { AuditLogPage } from '../../types/admin'
 export default function AdminDashboardPage() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const [menuOpen, setMenuOpen] = useState(false)
   const [activeSection, setActiveSection] = useState(window.location.hash === '#audit-logs' ? 'audit-logs' : 'overview')
 
   const [statistics, setStatistics] =
@@ -192,7 +195,25 @@ export default function AdminDashboardPage() {
   return (
     <div className="min-h-screen bg-slate-50 lg:flex">
       <aside className="flex flex-col bg-[#071120] p-6 text-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0">
-        <Logo light />
+        <div className="flex items-center justify-between gap-3">
+          <Logo light />
+
+          <button
+            type="button"
+            aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={menuOpen}
+            aria-controls="portal-navigation"
+            onClick={() => setMenuOpen(value => !value)}
+            className="rounded-xl border border-white/20 p-2 lg:hidden"
+          >
+            {menuOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
+        </div>
+
+        <div
+          id="portal-navigation"
+          className={`${menuOpen ? 'flex' : 'hidden'} flex-1 flex-col lg:flex`}
+        >
 
         <div className="mt-8 rounded-xl border border-blue-400/20 bg-blue-500/10 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-blue-300">
@@ -206,7 +227,7 @@ export default function AdminDashboardPage() {
 
         <nav className="mt-8 space-y-2">
           <a
-            href="#overview" onClick={() => setActiveSection("overview")}
+            href="#overview" onClick={() => { setActiveSection("overview"); setMenuOpen(false) }}
             className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold ${activeSection === "overview" ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10"}`}
           >
             <LayoutDashboard size={20} />
@@ -214,7 +235,7 @@ export default function AdminDashboardPage() {
           </a>
 
           <a
-            href="#audit-logs" onClick={() => setActiveSection("audit-logs")}
+            href="#audit-logs" onClick={() => { setActiveSection("audit-logs"); setMenuOpen(false) }}
             className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold ${activeSection === "audit-logs" ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-white/10"}`}
           >
             <Activity size={20} />
@@ -238,6 +259,7 @@ export default function AdminDashboardPage() {
             Sign out
           </button>
         </div>
+        </div>
       </aside>
 
       <main className="min-w-0 flex-1">
@@ -260,7 +282,7 @@ export default function AdminDashboardPage() {
           </button>
         </header>
 
-        <div className="mx-auto max-w-7xl space-y-7 p-5 md:p-8">
+        <div className="mx-auto max-w-7xl space-y-7 p-3 sm:p-5 md:p-8">
           <section
             id="overview"
             className="rounded-3xl bg-gradient-to-r from-slate-900 to-blue-950 p-8 text-white"
@@ -421,7 +443,7 @@ export default function AdminDashboardPage() {
                   aria-label="Filter by action"
                   value={action}
                   onChange={event => changeAction(event.target.value)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
+                  className="max-w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm"
                 >
                   <option value="">All actions</option>
 
@@ -490,12 +512,12 @@ export default function AdminDashboardPage() {
               </div>
             ) : logs ? (
               <>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable audit records">
                   <table className="w-full text-left text-sm">
                     <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                       <tr>
                         {['Event ID', 'User ID', 'Action', 'Details', 'Timestamp'].map(label => (
-                          <th key={label} className="whitespace-nowrap px-5 py-4 font-semibold">
+                          <th scope="col" key={label} className="whitespace-nowrap px-5 py-4 font-semibold">
                             {label}
                           </th>
                         ))}
@@ -581,4 +603,6 @@ export default function AdminDashboardPage() {
     </div>
   )
 }
+
+
 

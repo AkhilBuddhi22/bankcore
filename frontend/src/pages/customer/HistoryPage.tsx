@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -39,6 +39,20 @@ export default function HistoryPage({ accounts }: Props) {
   const [refresh, setRefresh] = useState(0)
   const [selected, setSelected] =
     useState<BankTransaction | null>(null)
+
+  const receiptDialog = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = receiptDialog.current
+
+    if (!selected || !dialog) return
+
+    dialog.showModal()
+
+    return () => {
+      if (dialog.open) dialog.close()
+    }
+  }, [selected])
 
   const account = accounts.find(
     item => String(item.id) === accountId,
@@ -164,7 +178,7 @@ export default function HistoryPage({ accounts }: Props) {
           Selected account balance
         </p>
 
-        <h3 className="mt-3 text-4xl font-bold">
+        <h3 className="mt-3 break-words text-3xl font-bold sm:text-4xl">
           {account
             ? formatCurrency(account.balance, account.currency)
             : '--'}
@@ -295,7 +309,7 @@ export default function HistoryPage({ accounts }: Props) {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable transaction history">
 
             <table className="w-full whitespace-nowrap text-left text-sm">
 
@@ -309,7 +323,7 @@ export default function HistoryPage({ accounts }: Props) {
                     'Status',
                     'Details',
                   ].map(title => (
-                    <th key={title} className="px-5 py-4 font-semibold">
+                    <th scope="col" key={title} className="px-5 py-4 font-semibold">
                       {title}
                     </th>
                   ))}
@@ -428,15 +442,15 @@ export default function HistoryPage({ accounts }: Props) {
       </div>
 
       {selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-5 backdrop-blur-sm">
-
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="receiptTitle"
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-7 shadow-2xl"
-          >
-
+        <dialog
+          ref={receiptDialog}
+          aria-labelledby="receiptTitle"
+          onCancel={event => {
+            event.preventDefault()
+            setSelected(null)
+          }}
+          className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl backdrop:bg-slate-950/60 sm:p-7"
+        >
             <div className="flex items-center justify-between">
               <h3 id="receiptTitle" className="text-xl font-bold">
                 Transaction receipt
@@ -490,10 +504,11 @@ export default function HistoryPage({ accounts }: Props) {
               Done
             </button>
 
-          </div>
-        </div>
+        </dialog>
       )}
 
     </section>
   )
 }
+
+

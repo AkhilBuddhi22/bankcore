@@ -10,6 +10,8 @@ import {
   History,
   Send,
   LogOut,
+  Menu,
+  X,
   ShieldCheck,
   Landmark,
   ArrowRight,
@@ -43,6 +45,7 @@ const navigation = [
 export default function DashboardPage() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const [menuOpen, setMenuOpen] = useState(false)
 
   const [activePage, setActivePage] = useState('Overview')
   const [showBalance, setShowBalance] = useState(true)
@@ -132,7 +135,25 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-[#f4f7fb] lg:flex">
 
       <aside className="flex flex-col bg-[#071120] p-6 text-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:overflow-y-auto">
-        <Logo light />
+        <div className="flex items-center justify-between gap-3">
+          <Logo light />
+
+          <button
+            type="button"
+            aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
+            aria-expanded={menuOpen}
+            aria-controls="portal-navigation"
+            onClick={() => setMenuOpen(value => !value)}
+            className="rounded-xl border border-white/20 p-2 lg:hidden"
+          >
+            {menuOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
+        </div>
+
+        <div
+          id="portal-navigation"
+          className={`${menuOpen ? 'flex' : 'hidden'} flex-1 flex-col lg:flex`}
+        >
 
         <p className="mb-3 mt-7 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
           Main menu
@@ -143,7 +164,7 @@ export default function DashboardPage() {
             <button
               key={label}
               disabled={!enabled}
-              onClick={() => { setTransactionOperation('deposit'); setActivePage(label) }}
+              onClick={() => { setTransactionOperation('deposit'); setActivePage(label); setMenuOpen(false) }}
               className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium ${
                 activePage === label
                   ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
@@ -167,11 +188,12 @@ export default function DashboardPage() {
             Sign out
           </button>
         </div>
+        </div>
       </aside>
 
       <main className="min-w-0 flex-1">
 
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-5 lg:px-10">
+        <header className="sticky top-0 z-20 flex items-center flex-wrap justify-between gap-3 border-b border-slate-200 bg-white px-3 py-4 sm:px-6 lg:px-10">
           <div>
             <p className="text-xs text-slate-400">
               Customer portal
@@ -207,7 +229,7 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        <section className="p-6 lg:p-10">
+        <section className="p-3 sm:p-6 lg:p-10">
 
           {error && (
             <div role="alert" className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -265,7 +287,7 @@ export default function DashboardPage() {
                 </button>
               </div>
 
-              <div className="mt-8 rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-950 p-8 text-white shadow-xl shadow-blue-900/15">
+              <div className="mt-8 rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-950 p-5 text-white sm:p-8 shadow-xl shadow-blue-900/15">
 
                 <div className="flex items-center justify-between">
                   <p className="text-sm text-blue-200">
@@ -470,6 +492,8 @@ export default function DashboardPage() {
     </div>
   )
 }
+
+
 
 
 
