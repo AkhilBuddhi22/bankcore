@@ -57,10 +57,6 @@ All screenshots show fictional demonstration banking data.
 
 ![Administrator Dashboard](docs/screenshots/06-admin-dashboard.png)
 
-### Administrator Audit Logs
-
-![Administrator Audit Logs](docs/screenshots/07-admin-audit-logs.png)
-
 ## Key Features
 
 ### Authentication and Security
