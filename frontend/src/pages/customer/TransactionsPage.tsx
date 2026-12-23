@@ -1,4 +1,7 @@
 import { useState, useRef } from 'react'
+import axios from 'axios'
+import { useAuth } from '../../hooks/useAuth'
+import { readPendingTransaction, savePendingTransaction, clearPendingTransaction } from '../../utils/pendingTransaction'
 import type { FormEvent } from 'react'
 import {
   ArrowDownLeft,
@@ -58,21 +61,44 @@ export default function TransactionsPage({
   initialOperation = 'deposit',
   onCompleted,
 }: Props) {
-  const [operation, setOperation] =
-    useState<Operation>(initialOperation)
+  const { user } = useAuth()
+  const userId = user?.userId ?? 0
 
-  const [accountId, setAccountId] = useState('')
-  const [targetAccount, setTargetAccount] = useState('')
-  const [amount, setAmount] = useState('')
-  const [description, setDescription] = useState('')
-  const [reviewing, setReviewing] = useState(false)
+  const [recovery] = useState(() => {
+    try {
+      return {
+        pending: readPendingTransaction(userId),
+        error: '',
+      }
+    } catch {
+      return {
+        pending: null,
+        error: 'Transaction recovery storage is unavailable or invalid. Submissions are blocked for safety.',
+      }
+    }
+  })
+
+  const pending = recovery.pending
+
+  const [operation, setOperation] =
+    useState<Operation>(pending?.operation ?? initialOperation)
+
+  const [accountId, setAccountId] = useState(pending?.accountId ?? '')
+  const [targetAccount, setTargetAccount] = useState(pending?.targetAccount ?? '')
+  const [amount, setAmount] = useState(pending?.amount ?? '')
+  const [description, setDescription] = useState(pending?.description ?? '')
+  const [reviewing, setReviewing] = useState(Boolean(pending))
   const [loading, setLoading] = useState(false)
-  const [attempted, setAttempted] = useState(false)
-  const [error, setError] = useState('')
+  const [attempted, setAttempted] = useState(Boolean(pending))
+  const [error, setError] = useState(
+    recovery.error || (pending
+      ? 'An unfinished transaction was recovered. Retry using its original key.'
+      : ''),
+  )
   const [receipt, setReceipt] =
     useState<BankTransaction | null>(null)
 
-  const keyRef = useRef('')
+  const keyRef = useRef(pending?.key ?? '')
   const submittingRef = useRef(false)
 
   const activeAccounts = accounts.filter(
@@ -107,6 +133,7 @@ export default function TransactionsPage({
 
   function reviewTransaction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (recovery.error || !userId) return
     setError('')
 
     if (!selectedAccount) {
@@ -139,49 +166,120 @@ export default function TransactionsPage({
   }
 
   async function confirmTransaction() {
-    if (submittingRef.current || !selectedAccount) return
+    if (submittingRef.current || !userId || recovery.error) return
 
     submittingRef.current = true
     setLoading(true)
-    setAttempted(true)
     setError('')
 
+    let requestSent = false
+    let previouslyAttempted = attempted
+
     try {
-      const request = {
-        accountId: selectedAccount.id,
+      const existing = readPendingTransaction(userId)
+
+      if (existing && existing.key !== keyRef.current) {
+        throw new Error('Another unresolved transaction exists. Reopen the transaction page.')
+      }
+
+      if (existing) previouslyAttempted = true
+
+      if (!existing && !selectedAccount) {
+        throw new Error('Please select an active account.')
+      }
+
+      const saved = existing ?? {
+        key: keyRef.current,
+        operation,
+        accountId,
+        targetAccount: targetAccount.trim(),
         amount: amount.trim(),
-        description: description.trim() || undefined,
+        description: description.trim(),
+      }
+
+      savePendingTransaction(userId, saved)
+
+      setAttempted(true)
+
+      const request = {
+        accountId: Number(saved.accountId),
+        amount: saved.amount,
+        description: saved.description || undefined,
       }
 
       let result: BankTransaction
 
-      if (operation === 'deposit') {
-        result = await transactionService.deposit(
-          request,
-          keyRef.current,
-        )
-      } else if (operation === 'withdraw') {
-        result = await transactionService.withdraw(
-          request,
-          keyRef.current,
-        )
+      requestSent = true
+
+      if (saved.operation === 'deposit') {
+        result = await transactionService.deposit(request, saved.key)
+      } else if (saved.operation === 'withdraw') {
+        result = await transactionService.withdraw(request, saved.key)
       } else {
         result = await transactionService.transfer({
-          sourceAccountId: selectedAccount.id,
-          targetAccountNumber: targetAccount.trim(),
-          amount: amount.trim(),
-          description: description.trim() || undefined,
-        }, keyRef.current)
+          sourceAccountId: Number(saved.accountId),
+          targetAccountNumber: saved.targetAccount,
+          amount: saved.amount,
+          description: saved.description || undefined,
+        }, saved.key)
       }
 
+      clearPendingTransaction(userId, saved.key)
+
       setReceipt(result)
-      void onCompleted()
       setReviewing(false)
       setAttempted(false)
       keyRef.current = ''
 
+      void onCompleted()
+
     } catch (err) {
-      setError(getApiError(err))
+      const status = axios.isAxiosError(err)
+        ? err.response?.status
+        : undefined
+
+      const backendMessage = axios.isAxiosError(err)
+        ? err.response?.data?.message
+        : undefined
+
+      const confirmedBusinessRejection =
+        status === 409 &&
+        [
+          'Insufficient balance',
+          'Account is not active',
+          'Maximum account balance exceeded',
+        ].includes(backendMessage)
+
+      const definitiveRejection =
+        requestSent &&
+        (
+          confirmedBusinessRejection ||
+          (
+            !previouslyAttempted &&
+            status !== undefined &&
+            [400, 401, 403, 404, 409, 415].includes(status)
+          )
+        )
+
+      if (definitiveRejection) {
+        try {
+          clearPendingTransaction(userId, keyRef.current)
+          setAttempted(false)
+          setReviewing(false)
+          keyRef.current = ''
+        } catch {
+          setError('Unable to clear recovery data. Reopen the transaction page.')
+          return
+        }
+      }
+
+      setError(
+        requestSent
+          ? getApiError(err)
+          : err instanceof Error
+            ? err.message
+            : 'Unable to prepare the transaction safely.',
+      )
     } finally {
       submittingRef.current = false
       setLoading(false)
@@ -308,7 +406,7 @@ export default function TransactionsPage({
 
                 <div className="flex justify-between">
                   <span className="text-slate-500">Account</span>
-                  <strong>{selectedAccount?.accountNumber}</strong>
+                  <strong>{accounts.find(account => String(account.id) === accountId)?.accountNumber ?? `Account ID: ${accountId}`}</strong>
                 </div>
 
                 {operation === 'transfer' && (
@@ -341,7 +439,7 @@ export default function TransactionsPage({
               )}
 
               <button
-                disabled={loading}
+                disabled={loading || Boolean(recovery.error)}
                 onClick={confirmTransaction}
                 className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-4 text-sm font-semibold text-white disabled:opacity-60"
               >
@@ -480,7 +578,7 @@ export default function TransactionsPage({
 
               <button
                 type="submit"
-                disabled={activeAccounts.length === 0}
+                disabled={activeAccounts.length === 0 || Boolean(recovery.error)}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-4 text-sm font-semibold text-white disabled:opacity-50"
               >
                 Review {selectedOperation.label.toLowerCase()}
@@ -529,4 +627,9 @@ export default function TransactionsPage({
     </section>
   )
 }
+
+
+
+
+
 
