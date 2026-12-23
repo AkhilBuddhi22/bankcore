@@ -52,41 +52,53 @@ export default function DashboardPage() {
   const [error, setError] = useState('')
   const [loaded, setLoaded] = useState(false)
 
+  const [lastSynced, setLastSynced] = useState<string | null>(null)
   const requestVersion = useRef(0)
+  const activeRequest = useRef<AbortController | null>(null)
 
   const loadAccounts = useCallback(async () => {
     const version = ++requestVersion.current
 
-    try {
-      const data = await accountService.getAccounts()
+    activeRequest.current?.abort()
 
-      if (version === requestVersion.current) {
+    const controller = new AbortController()
+    activeRequest.current = controller
+
+    try {
+      const data = await accountService.getAccounts(controller.signal)
+
+      if (!controller.signal.aborted && version === requestVersion.current) {
         setAccounts(data)
         setLoaded(true)
         setError('')
+        setLastSynced(new Date().toISOString())
       }
     } catch (err) {
-      if (version === requestVersion.current) {
+      if (!controller.signal.aborted && version === requestVersion.current) {
         setError(getApiError(err))
       }
     } finally {
       if (version === requestVersion.current) {
-        setLoading(false)
+        activeRequest.current = null
+
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
       }
     }
   }, [])
 
   useEffect(() => {
     const refresh = () => {
-      if (document.visibilityState === 'visible') {
+      if (
+        document.visibilityState === 'visible' &&
+        !activeRequest.current
+      ) {
         void loadAccounts()
       }
     }
 
-    const initialTimer = window.setTimeout(() => {
-      void loadAccounts()
-    }, 0)
-
+    const initialTimer = window.setTimeout(refresh, 0)
     const interval = window.setInterval(refresh, 5000)
 
     window.addEventListener('focus', refresh)
@@ -97,6 +109,8 @@ export default function DashboardPage() {
       window.clearInterval(interval)
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', refresh)
+      activeRequest.current?.abort()
+      activeRequest.current = null
     }
   }, [loadAccounts])
 
@@ -276,7 +290,11 @@ export default function DashboardPage() {
 
                 <div className="mt-8 flex items-center gap-2 text-xs text-blue-200">
                   <ShieldCheck size={18} className="text-emerald-300" />
-                  {error ? 'Last retrieved balance' : 'Auto-sync enabled - refreshes every 5 seconds'}
+                  {error
+  ? 'Connection interrupted - showing last retrieved balance'
+  : lastSynced
+    ? `Auto-sync enabled | Last synced: ${new Date(lastSynced).toLocaleTimeString('en-IN')}`
+    : 'Waiting for first synchronization'}
                 </div>
               </div>
 
@@ -452,6 +470,8 @@ export default function DashboardPage() {
     </div>
   )
 }
+
+
 
 
 

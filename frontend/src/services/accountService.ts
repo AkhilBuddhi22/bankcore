@@ -5,8 +5,8 @@ import type {
 } from '../types/account'
 
 export const accountService = {
-  async getAccounts(): Promise<BankAccount[]> {
-    const response = await api.get<BankAccount[]>('/accounts')
+  async getAccounts(signal?: AbortSignal): Promise<BankAccount[]> {
+    const response = await api.get<BankAccount[]>('/accounts', { signal })
     return response.data
   },
 
@@ -26,3 +26,4 @@ export const accountService = {
     return response.data
   },
 }
+
