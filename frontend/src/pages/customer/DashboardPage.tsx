@@ -1,0 +1,362 @@
+import { useState, useEffect, useCallback } from 'react'
+import {
+  LayoutDashboard,
+  Wallet,
+  ArrowLeftRight,
+  History,
+  Send,
+  LogOut,
+  ShieldCheck,
+  Landmark,
+  ArrowRight,
+  RefreshCw,
+  LoaderCircle,
+  AlertCircle,
+  Plus,
+} from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../../hooks/useAuth'
+import Logo from '../../components/ui/Logo'
+import AccountsPage from './AccountsPage'
+import { accountService } from '../../services/accountService'
+import { getApiError } from '../../services/api'
+import { formatCurrency } from '../../utils/currency'
+import type { BankAccount } from '../../types/account'
+
+const navigation = [
+  { icon: LayoutDashboard, label: 'Overview', enabled: true },
+  { icon: Wallet, label: 'My Accounts', enabled: true },
+  { icon: ArrowLeftRight, label: 'Transactions', enabled: false },
+  { icon: Send, label: 'Transfer Money', enabled: false },
+  { icon: History, label: 'Transaction History', enabled: false },
+]
+
+export default function DashboardPage() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  const [activePage, setActivePage] = useState('Overview')
+  const [accounts, setAccounts] = useState<BankAccount[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [loaded, setLoaded] = useState(false)
+
+  const loadAccounts = useCallback(async () => {
+    setLoading(true)
+    setError('')
+
+    try {
+      const data = await accountService.getAccounts()
+      setAccounts(data)
+      setLoaded(true)
+    } catch (err) {
+      setError(getApiError(err))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+
+    accountService.getAccounts()
+      .then(data => {
+        if (!cancelled) {
+          setAccounts(data)
+          setLoaded(true)
+        }
+      })
+      .catch(err => {
+        if (!cancelled) {
+          setError(getApiError(err))
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const totalBalance = accounts.reduce(
+    (sum, account) => sum + Number(account.balance),
+    0,
+  )
+
+  const activeAccounts = accounts.filter(
+    account => account.status === 'ACTIVE',
+  ).length
+
+  function handleLogout() {
+    logout()
+    navigate('/login', { replace: true })
+  }
+
+  return (
+    <div className="min-h-screen bg-[#f4f7fb] lg:flex">
+
+      <aside className="flex flex-col bg-[#071120] p-6 text-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:overflow-y-auto">
+        <Logo light />
+
+        <p className="mb-3 mt-7 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">
+          Main menu
+        </p>
+
+        <nav className="space-y-2">
+          {navigation.map(({ icon: Icon, label, enabled }) => (
+            <button
+              key={label}
+              disabled={!enabled}
+              onClick={() => setActivePage(label)}
+              className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium ${
+                activePage === label
+                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
+                  : enabled
+                    ? 'text-slate-300 hover:bg-white/10'
+                    : 'cursor-not-allowed text-slate-600'
+              }`}
+            >
+              <Icon size={20} />
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="mt-auto pt-5">
+          <button
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-slate-400 hover:bg-red-500/10 hover:text-red-400"
+          >
+            <LogOut size={20} />
+            Sign out
+          </button>
+        </div>
+      </aside>
+
+      <main className="min-w-0 flex-1">
+
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-6 py-5 lg:px-10">
+          <div>
+            <p className="text-xs text-slate-400">
+              Customer portal
+            </p>
+            <h1 className="mt-1 text-xl font-bold">
+              {activePage}
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-100"
+            >
+              <LogOut size={19} />
+              Sign out
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700">
+                {user?.fullName.charAt(0).toUpperCase()}
+              </div>
+
+              <div className="hidden sm:block">
+                <p className="text-sm font-semibold">
+                  {user?.fullName}
+                </p>
+                <p className="text-xs text-slate-400">
+                  Customer
+                </p>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <section className="p-6 lg:p-10">
+
+          {error && (
+            <div role="alert" className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              <AlertCircle size={20} />
+              {error}
+
+              <button
+                onClick={loadAccounts}
+                className="ml-auto font-semibold underline"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="flex min-h-64 items-center justify-center gap-3 text-slate-500">
+              <LoaderCircle size={25} className="animate-spin text-blue-600" />
+              Loading your accounts...
+            </div>
+          ) : loaded && activePage === 'My Accounts' ? (
+            <AccountsPage
+              accounts={accounts}
+              onCreated={loadAccounts}
+            />
+          ) : loaded ? (
+            <>
+
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-3xl font-bold tracking-tight">
+                    Welcome back, {user?.fullName.split(' ')[0]}!
+                  </h2>
+
+                  <p className="mt-2 text-sm text-slate-500">
+                    Here is your personal banking overview.
+                  </p>
+                </div>
+
+                <button
+                  onClick={loadAccounts}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-600"
+                >
+                  <RefreshCw size={17} />
+                  Refresh
+                </button>
+              </div>
+
+              <div className="mt-8 rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-950 p-8 text-white shadow-xl shadow-blue-900/15">
+
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-blue-200">
+                    Total account balance
+                  </p>
+                  <Wallet size={28} />
+                </div>
+
+                <h3 className="mt-5 break-words text-4xl font-bold sm:text-5xl">
+                  {formatCurrency(totalBalance)}
+                </h3>
+
+                <p className="mt-3 text-sm text-blue-200">
+                  Across {accounts.length} bank accounts
+                </p>
+
+                <div className="mt-8 flex items-center gap-2 text-xs text-blue-200">
+                  <ShieldCheck size={18} className="text-emerald-300" />
+                  {error ? 'Last retrieved balance' : 'Retrieved from BankCore API'}
+                </div>
+              </div>
+
+              <div className="mt-6 grid gap-5 md:grid-cols-3">
+                {[
+                  {
+                    icon: Wallet,
+                    title: 'Total accounts',
+                    value: accounts.length,
+                  },
+                  {
+                    icon: ShieldCheck,
+                    title: 'Active accounts',
+                    value: activeAccounts,
+                  },
+                  {
+                    icon: Landmark,
+                    title: 'Savings accounts',
+                    value: accounts.filter(
+                      a => a.accountType === 'SAVINGS',
+                    ).length,
+                  },
+                ].map(({ icon: Icon, title, value }) => (
+                  <div key={title} className="rounded-2xl border border-slate-200 bg-white p-6">
+                    <div className="inline-flex rounded-xl bg-blue-50 p-3 text-blue-600">
+                      <Icon size={24} />
+                    </div>
+
+                    <p className="mt-4 text-sm text-slate-500">
+                      {title}
+                    </p>
+
+                    <p className="mt-2 text-3xl font-bold">
+                      {value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="text-xl font-bold">
+                    My Accounts
+                  </h3>
+
+                  <button
+                    onClick={() => setActivePage('My Accounts')}
+                    className="flex items-center gap-2 text-sm font-semibold text-blue-600"
+                  >
+                    View all accounts
+                    <ArrowRight size={18} />
+                  </button>
+                </div>
+
+                <div className="mt-5 divide-y divide-slate-100">
+                  {accounts.slice(0, 4).map(account => (
+                    <div
+                      key={account.id}
+                      className="flex flex-wrap items-center gap-4 py-5"
+                    >
+                      <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
+                        <Landmark size={23} />
+                      </div>
+
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold">
+                          {account.accountType === 'SAVINGS'
+                            ? 'Savings Account'
+                            : 'Current Account'}
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-400">
+                          **** {account.accountNumber.slice(-4)}
+                        </p>
+                      </div>
+
+                      <div className="text-right">
+                        <p className="font-bold">
+                          {formatCurrency(account.balance, account.currency)}
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-500">
+                          {account.status}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {accounts.length === 0 && (
+                  <div className="py-8 text-center">
+                    <p className="text-sm text-slate-500">
+                      You have not opened a bank account yet.
+                    </p>
+
+                    <button
+                      onClick={() => setActivePage('My Accounts')}
+                      className="mx-auto mt-4 flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white"
+                    >
+                      <Plus size={18} />
+                      Open your first account
+                    </button>
+                  </div>
+                )}
+              </div>
+
+            </>
+          ) : null}
+
+        </section>
+      </main>
+    </div>
+  )
+}
+

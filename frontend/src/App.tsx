@@ -1,35 +1,80 @@
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+} from 'react-router-dom'
+import type { ReactNode } from 'react'
+import AuthProvider from './context/AuthProvider'
+import { useAuth } from './hooks/useAuth'
+import ProtectedRoute from './components/layout/ProtectedRoute'
 import WelcomePage from './pages/WelcomePage'
-import Logo from './components/ui/Logo'
+import LoginPage from './pages/auth/LoginPage'
+import RegisterPage from './pages/auth/RegisterPage'
+import DashboardPage from './pages/customer/DashboardPage'
+import AdminDashboardPage from './pages/admin/AdminDashboardPage'
 
-function AuthPlaceholder({ register = false }: { register?: boolean }) {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-10 shadow-xl">
-        <Logo />
-        <h1 className="mt-8 text-3xl font-bold">
-          {register ? 'Create your account' : 'Welcome back'}
-        </h1>
-        <p className="mt-4 leading-7 text-slate-500">
-          The authentication form will be connected in the next development step.
-        </p>
-        <Link to="/" className="mt-7 inline-block font-semibold text-blue-600">
-          Return to home
-        </Link>
-      </div>
-    </main>
-  )
+function GuestRoute({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+
+  if (user) {
+    return (
+      <Navigate
+        to={user.role === 'ADMIN' ? '/admin' : '/dashboard'}
+        replace
+      />
+    )
+  }
+
+  return <>{children}</>
 }
 
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<WelcomePage />} />
-        <Route path="/login" element={<AuthPlaceholder />} />
-        <Route path="/register" element={<AuthPlaceholder register />} />
-        <Route path="*" element={<WelcomePage />} />
-      </Routes>
+      <AuthProvider>
+        <Routes>
+          <Route path="/" element={<WelcomePage />} />
+
+          <Route
+            path="/login"
+            element={
+              <GuestRoute>
+                <LoginPage />
+              </GuestRoute>
+            }
+          />
+
+          <Route
+            path="/register"
+            element={
+              <GuestRoute>
+                <RegisterPage />
+              </GuestRoute>
+            }
+          />
+
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute role="CUSTOMER">
+                <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute role="ADMIN">
+                <AdminDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   )
 }
