@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   LayoutDashboard,
   Wallet,
@@ -18,6 +18,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import Logo from '../../components/ui/Logo'
 import AccountsPage from './AccountsPage'
+import TransactionsPage from './TransactionsPage'
 import { accountService } from '../../services/accountService'
 import { getApiError } from '../../services/api'
 import { formatCurrency } from '../../utils/currency'
@@ -26,8 +27,8 @@ import type { BankAccount } from '../../types/account'
 const navigation = [
   { icon: LayoutDashboard, label: 'Overview', enabled: true },
   { icon: Wallet, label: 'My Accounts', enabled: true },
-  { icon: ArrowLeftRight, label: 'Transactions', enabled: false },
-  { icon: Send, label: 'Transfer Money', enabled: false },
+  { icon: ArrowLeftRight, label: 'Transactions', enabled: true },
+  { icon: Send, label: 'Transfer Money', enabled: true },
   { icon: History, label: 'Transaction History', enabled: false },
 ]
 
@@ -41,46 +42,53 @@ export default function DashboardPage() {
   const [error, setError] = useState('')
   const [loaded, setLoaded] = useState(false)
 
+  const requestVersion = useRef(0)
+
   const loadAccounts = useCallback(async () => {
-    setLoading(true)
-    setError('')
+    const version = ++requestVersion.current
 
     try {
       const data = await accountService.getAccounts()
-      setAccounts(data)
-      setLoaded(true)
+
+      if (version === requestVersion.current) {
+        setAccounts(data)
+        setLoaded(true)
+        setError('')
+      }
     } catch (err) {
-      setError(getApiError(err))
+      if (version === requestVersion.current) {
+        setError(getApiError(err))
+      }
     } finally {
-      setLoading(false)
+      if (version === requestVersion.current) {
+        setLoading(false)
+      }
     }
   }, [])
 
   useEffect(() => {
-    let cancelled = false
+    const refresh = () => {
+      if (document.visibilityState === 'visible') {
+        void loadAccounts()
+      }
+    }
 
-    accountService.getAccounts()
-      .then(data => {
-        if (!cancelled) {
-          setAccounts(data)
-          setLoaded(true)
-        }
-      })
-      .catch(err => {
-        if (!cancelled) {
-          setError(getApiError(err))
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false)
-        }
-      })
+    const initialTimer = window.setTimeout(() => {
+      void loadAccounts()
+    }, 0)
+
+    const interval = window.setInterval(refresh, 5000)
+
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
 
     return () => {
-      cancelled = true
+      window.clearTimeout(initialTimer)
+      window.clearInterval(interval)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
     }
-  }, [])
+  }, [loadAccounts])
 
   const totalBalance = accounts.reduce(
     (sum, account) => sum + Number(account.balance),
@@ -196,6 +204,13 @@ export default function DashboardPage() {
               <LoaderCircle size={25} className="animate-spin text-blue-600" />
               Loading your accounts...
             </div>
+          ) : loaded && (activePage === 'Transactions' || activePage === 'Transfer Money') ? (
+            <TransactionsPage
+              key={activePage}
+              accounts={accounts}
+              initialOperation={activePage === 'Transfer Money' ? 'transfer' : 'deposit'}
+              onCompleted={loadAccounts}
+            />
           ) : loaded && activePage === 'My Accounts' ? (
             <AccountsPage
               accounts={accounts}
@@ -243,7 +258,7 @@ export default function DashboardPage() {
 
                 <div className="mt-8 flex items-center gap-2 text-xs text-blue-200">
                   <ShieldCheck size={18} className="text-emerald-300" />
-                  {error ? 'Last retrieved balance' : 'Retrieved from BankCore API'}
+                  {error ? 'Last retrieved balance' : 'Auto-sync enabled - refreshes every 5 seconds'}
                 </div>
               </div>
 
@@ -359,4 +374,8 @@ export default function DashboardPage() {
     </div>
   )
 }
+
+
+
+
 
