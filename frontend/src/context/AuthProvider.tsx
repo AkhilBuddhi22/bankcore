@@ -6,7 +6,7 @@ import {
 import type { ReactNode } from 'react'
 import { AuthContext } from './AuthContext'
 import { authService } from '../services/authService'
-import { setAccessToken } from '../services/api'
+import { setAccessToken, setUnauthorizedHandler } from '../services/api'
 import type {
   AuthResponse,
   AuthUser,
@@ -27,6 +27,12 @@ export default function AuthProvider({
     setUser(null)
     setExpiresAt(null)
   }, [])
+
+  useEffect(() => {
+    setUnauthorizedHandler(logout)
+
+    return () => setUnauthorizedHandler(null)
+  }, [logout])
 
   function createSession(response: AuthResponse): AuthUser {
     const authenticatedUser: AuthUser = {
@@ -76,3 +82,4 @@ export default function AuthProvider({
     </AuthContext.Provider>
   )
 }
+
