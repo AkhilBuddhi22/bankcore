@@ -19,6 +19,7 @@ import { useAuth } from '../../hooks/useAuth'
 import Logo from '../../components/ui/Logo'
 import AccountsPage from './AccountsPage'
 import TransactionsPage from './TransactionsPage'
+import HistoryPage from './HistoryPage'
 import { accountService } from '../../services/accountService'
 import { getApiError } from '../../services/api'
 import { formatCurrency } from '../../utils/currency'
@@ -29,7 +30,7 @@ const navigation = [
   { icon: Wallet, label: 'My Accounts', enabled: true },
   { icon: ArrowLeftRight, label: 'Transactions', enabled: true },
   { icon: Send, label: 'Transfer Money', enabled: true },
-  { icon: History, label: 'Transaction History', enabled: false },
+  { icon: History, label: 'Transaction History', enabled: true },
 ]
 
 export default function DashboardPage() {
@@ -211,6 +212,8 @@ export default function DashboardPage() {
               initialOperation={activePage === 'Transfer Money' ? 'transfer' : 'deposit'}
               onCompleted={loadAccounts}
             />
+          ) : loaded && activePage === 'Transaction History' ? (
+            <HistoryPage accounts={accounts} />
           ) : loaded && activePage === 'My Accounts' ? (
             <AccountsPage
               accounts={accounts}
@@ -374,6 +377,7 @@ export default function DashboardPage() {
     </div>
   )
 }
+
 
 
 
