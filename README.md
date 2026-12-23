@@ -1,4 +1,4 @@
-﻿# BankCore
+# BankCore
 
 ### Secure Digital Banking & Transaction Management System
 
@@ -8,19 +8,54 @@
 ![Tests](https://img.shields.io/badge/Automated%20Tests-96%20Passed-brightgreen)
 ![Security](https://img.shields.io/badge/Security-JWT-red)
 ![Build](https://img.shields.io/badge/Build-Maven-blue)
+![React](https://img.shields.io/badge/React-19-61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4)
+![CI](https://github.com/AkhilBuddhi22/bankcore/actions/workflows/ci.yml/badge.svg)
 
 ## Overview
 
-BankCore is a backend banking simulation designed to demonstrate
-secure financial transaction processing, database consistency,
-concurrency control, REST API development and automated testing.
+BankCore is a full-stack digital banking simulation built with
+Java, Spring Boot, PostgreSQL, React and TypeScript.
 
-The application supports customer authentication, bank account
-management, deposits, withdrawals, fund transfers, transaction
-history and administrator audit monitoring.
+It demonstrates secure financial transaction processing,
+database consistency, concurrency control, REST API development,
+responsive user interfaces and automated testing.
+
+The application provides dedicated customer and administrator
+portals with account management, financial analytics, deposits,
+withdrawals, fund transfers, transaction receipts and audit monitoring.
 
 This project is intended for educational and portfolio purposes.
 It does not process real money.
+
+## Application Screenshots
+
+All screenshots show fictional demonstration banking data.
+
+### Landing Page
+
+![BankCore Landing Page](docs/screenshots/01-landing-page.png)
+
+### Secure Login
+
+![BankCore Login](docs/screenshots/02-login.png)
+
+### Customer Dashboard
+
+![Customer Dashboard](docs/screenshots/03-customer-dashboard.png)
+
+### Transaction Receipt
+
+![Transaction Receipt](docs/screenshots/04-transaction-receipt.png)
+
+### Transaction History
+
+![Transaction History](docs/screenshots/05-transaction-history.png)
+
+### Administrator Dashboard
+
+![Administrator Dashboard](docs/screenshots/06-admin-dashboard.png)
 
 ## Key Features
 
@@ -62,6 +97,42 @@ It does not process real money.
 - Administrator-only audit log retrieval
 - Audit filtering and pagination
 
+### Customer Portal
+
+- Responsive banking dashboard
+- Consolidated account balance overview
+- Savings and current account management
+- Balance visibility toggle
+- Deposit, withdrawal and transfer workflows
+- Transaction review and confirmation
+- Transaction receipts and paginated history
+- Transaction search and filtering within the current page
+- Seven-day financial activity visualization
+- Automatic balance synchronization
+- Request cancellation and stale response protection
+- Session-scoped transaction recovery and idempotent retries
+
+### Administrator Portal
+
+- Dedicated role-protected administration dashboard
+- Audit event statistics
+- Successful and failed transaction analytics
+- Audit event distribution visualization
+- User ID and action-based filtering
+- Paginated audit records
+- Automatic audit and statistics synchronization
+
+### Frontend Engineering
+
+- React and TypeScript component architecture
+- React Router protected routes
+- Axios API integration
+- In-memory JWT access token management
+- Automatic logout on session expiry or rejected authentication
+- Lazy-loaded financial analytics
+- Responsive mobile navigation
+- Native receipt dialogs and keyboard focus indicators
+
 ### Testing and DevOps
 
 - 96 passing automated tests
@@ -78,7 +149,14 @@ It does not process real money.
 
 | Layer | Technology |
 |---|---|
-| Language | Java 25 |
+| Languages | Java 25, TypeScript 6 |
+| Frontend | React 19 |
+| Styling | Tailwind CSS 4 |
+| Routing | React Router |
+| HTTP Client | Axios |
+| Data Visualization | Recharts |
+| Icons | Lucide React |
+| Frontend Build | Vite |
 | Backend | Spring Boot 4.1.4 |
 | Security | Spring Security, JWT, BCrypt |
 | Persistence | Spring Data JPA, Hibernate |
@@ -94,17 +172,21 @@ It does not process real money.
 
 ```mermaid
 flowchart TD
-    A[Client / Swagger UI] --> B[Spring Security Filter Chain]
-    B --> C[REST Controllers]
+    U[Customer Portal] --> F[React and TypeScript]
+    A[Administrator Portal] --> F
+    F --> X[Axios API Client]
+    X --> P[Vite Development Proxy]
+    P --> S[Spring Security Filter Chain]
+    S --> J[JWT Authentication and RBAC]
+    S --> C[REST Controllers]
     C --> D[Service Layer]
-    D --> E[Spring Data JPA Repositories]
-    E --> F[(PostgreSQL Database)]
-    B --> G[JWT Authentication]
-    D --> H[Transaction Management]
-    D --> I[Audit Logging]
-    C --> J[Global Exception Handler]
-    I --> E
-    H --> E
+    D --> T[ACID Transaction Management]
+    D --> L[Audit Logging]
+    D --> R[Spring Data JPA Repositories]
+    T --> R
+    L --> R
+    R --> DB[(PostgreSQL 18)]
+    C --> E[Global Exception Handler]
 ```
 
 ## Database Design
@@ -226,6 +308,7 @@ Test pass rate is not a measure of code coverage.
 ### Prerequisites
 
 - Java 25
+- Node.js 26 and npm
 - PostgreSQL 18
 - Git
 - Maven Wrapper included in the repository
@@ -266,10 +349,46 @@ Remove-Variable keyBytes, rng
 Do not commit database passwords or JWT signing secrets.
 Generating a new signing secret invalidates existing tokens.
 
-### Run the Application
+### Run the Full-Stack Application
+
+Terminal 1 - Start the Spring Boot backend after configuring
+the required environment variables:
 
 ```powershell
 .\mvnw.cmd spring-boot:run
+```
+
+Terminal 2 - Install and start the React frontend:
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+### Application URLs
+
+| Application | URL |
+|---|---|
+| Landing page | http://127.0.0.1:5173 |
+| Customer dashboard | http://127.0.0.1:5173/dashboard |
+| Administrator dashboard | http://127.0.0.1:5173/admin |
+| Backend API | http://127.0.0.1:8080 |
+| Swagger UI | http://127.0.0.1:8080/swagger-ui.html |
+
+The frontend development server proxies API requests to the
+Spring Boot backend.
+
+New registrations receive the CUSTOMER role.
+Administrator accounts require trusted administrative provisioning.
+
+### Validate the Frontend
+
+```powershell
+cd frontend
+npm.cmd audit
+npm.cmd run lint
+npm.cmd run build
 ```
 
 ### Execute Automated Tests
@@ -320,15 +439,22 @@ application database. Use them only in a development environment.
 
 ## Continuous Integration
 
-The GitHub Actions workflow is configured to:
+The GitHub Actions workflow defines two independent jobs.
 
-1. Initialize a Linux build runner.
-2. Configure Java 25 and Maven caching.
-3. Start an isolated PostgreSQL service.
-4. Generate a temporary JWT signing secret.
-5. Execute automated tests.
-6. Package the executable application.
-7. Upload test reports and build artifacts.
+| Backend CI | Frontend CI |
+|---|---|
+| Java 25 setup | Node.js 26 setup |
+| PostgreSQL test service | Reproducible npm installation |
+| Temporary JWT secret | Dependency audit |
+| Maven clean verify | ESLint validation |
+| 96 automated backend tests | TypeScript and Vite build |
+| JAR and test report artifacts | Frontend build artifact |
+
+The workflow runs on pushes and pull requests targeting main,
+and supports manual execution.
+
+This pipeline provides continuous integration, not automated
+production deployment.
 
 ## Project Structure
 
@@ -336,6 +462,19 @@ The GitHub Actions workflow is configured to:
 bankcore/
 |-- .github/workflows/
 |   `-- ci.yml
+|-- frontend/
+|   |-- public/
+|   |-- src/
+|   |   |-- components/
+|   |   |-- context/
+|   |   |-- hooks/
+|   |   |-- pages/
+|   |   |-- services/
+|   |   |-- types/
+|   |   `-- utils/
+|   |-- package.json
+|   |-- package-lock.json
+|   `-- vite.config.ts
 |-- scripts/
 |-- src/
 |   |-- main/
@@ -369,10 +508,15 @@ bankcore/
 - No refresh token or token revocation mechanism.
 - Hibernate schema updates are intended for local development.
 - No production deployment or formal security certification.
+- Frontend synchronization uses periodic polling rather than server push.
+- Transaction recovery is limited to the current browser tab session.
+- Transaction history search applies to the loaded page.
+- Browser-side numeric calculations have precision limitations for very large balances.
+- Comprehensive backend vulnerability scanning and accessibility testing remain future work.
 
 ## Future Improvements
 
-- React and TypeScript banking dashboard
+- Automated browser end-to-end testing
 - Flyway database migrations
 - Refresh token management
 - Rate limiting and enhanced security monitoring
@@ -385,5 +529,5 @@ bankcore/
 Akhil
 
 Developed as a software engineering portfolio project focused on
-Java backend development, secure APIs, database transactions,
+Full-stack Java and React development, secure APIs, database transactions,
 concurrency control, automated testing and continuous integration.

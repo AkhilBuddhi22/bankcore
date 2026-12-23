@@ -42,3 +42,11 @@ application-local.properties
 
 # Logs
 *.log
+
+# Certificates and Java keystores
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.cer
