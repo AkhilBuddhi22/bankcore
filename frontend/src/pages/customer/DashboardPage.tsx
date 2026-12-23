@@ -1,6 +1,10 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
 import {
   LayoutDashboard,
+  Eye,
+  EyeOff,
+  ArrowDownLeft,
+  ArrowUpRight,
   Wallet,
   ArrowLeftRight,
   History,
@@ -20,10 +24,13 @@ import Logo from '../../components/ui/Logo'
 import AccountsPage from './AccountsPage'
 import TransactionsPage from './TransactionsPage'
 import HistoryPage from './HistoryPage'
+
 import { accountService } from '../../services/accountService'
 import { getApiError } from '../../services/api'
 import { formatCurrency } from '../../utils/currency'
 import type { BankAccount } from '../../types/account'
+
+const FinancialAnalytics = lazy(() => import('./FinancialAnalytics'))
 
 const navigation = [
   { icon: LayoutDashboard, label: 'Overview', enabled: true },
@@ -38,6 +45,8 @@ export default function DashboardPage() {
   const navigate = useNavigate()
 
   const [activePage, setActivePage] = useState('Overview')
+  const [showBalance, setShowBalance] = useState(true)
+  const [transactionOperation, setTransactionOperation] = useState<'deposit' | 'withdraw' | 'transfer'>('deposit')
   const [accounts, setAccounts] = useState<BankAccount[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -120,7 +129,7 @@ export default function DashboardPage() {
             <button
               key={label}
               disabled={!enabled}
-              onClick={() => setActivePage(label)}
+              onClick={() => { setTransactionOperation('deposit'); setActivePage(label) }}
               className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium ${
                 activePage === label
                   ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20'
@@ -209,7 +218,7 @@ export default function DashboardPage() {
             <TransactionsPage
               key={activePage}
               accounts={accounts}
-              initialOperation={activePage === 'Transfer Money' ? 'transfer' : 'deposit'}
+              initialOperation={activePage === 'Transfer Money' ? 'transfer' : transactionOperation}
               onCompleted={loadAccounts}
             />
           ) : loaded && activePage === 'Transaction History' ? (
@@ -248,11 +257,17 @@ export default function DashboardPage() {
                   <p className="text-sm text-blue-200">
                     Total account balance
                   </p>
-                  <Wallet size={28} />
+                  <button
+                    onClick={() => setShowBalance(value => !value)}
+                    aria-label={showBalance ? 'Hide total balance' : 'Show total balance'}
+                    className="rounded-xl bg-white/10 p-3 hover:bg-white/20"
+                  >
+                    {showBalance ? <Eye size={23} /> : <EyeOff size={23} />}
+                  </button>
                 </div>
 
                 <h3 className="mt-5 break-words text-4xl font-bold sm:text-5xl">
-                  {formatCurrency(totalBalance)}
+                  {showBalance ? formatCurrency(totalBalance) : '********'}
                 </h3>
 
                 <p className="mt-3 text-sm text-blue-200">
@@ -262,6 +277,54 @@ export default function DashboardPage() {
                 <div className="mt-8 flex items-center gap-2 text-xs text-blue-200">
                   <ShieldCheck size={18} className="text-emerald-300" />
                   {error ? 'Last retrieved balance' : 'Auto-sync enabled - refreshes every 5 seconds'}
+                </div>
+              </div>
+
+              <div className="mt-8">
+                <h3 className="text-xl font-bold">
+                  Quick actions
+                </h3>
+
+                <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                  {[
+                    {
+                      icon: ArrowDownLeft,
+                      label: 'Deposit',
+                      operation: 'deposit' as const,
+                      color: 'bg-emerald-50 text-emerald-600',
+                    },
+                    {
+                      icon: ArrowUpRight,
+                      label: 'Withdraw',
+                      operation: 'withdraw' as const,
+                      color: 'bg-orange-50 text-orange-600',
+                    },
+                    {
+                      icon: Send,
+                      label: 'Transfer',
+                      operation: 'transfer' as const,
+                      color: 'bg-blue-50 text-blue-600',
+                    },
+                  ].map(({ icon: Icon, label, operation, color }) => (
+                    <button
+                      key={operation}
+                      onClick={() => {
+                        setTransactionOperation(operation)
+                        setActivePage('Transactions')
+                      }}
+                      className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:border-blue-300 hover:shadow-md"
+                    >
+                      <div className={`rounded-xl p-3 ${color}`}>
+                        <Icon size={25} />
+                      </div>
+
+                      <span className="font-semibold">
+                        {label}
+                      </span>
+
+                      <ArrowRight size={17} className="ml-auto text-slate-400" />
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -300,6 +363,18 @@ export default function DashboardPage() {
                   </div>
                 ))}
               </div>
+
+              <Suspense fallback={
+                <div className="mt-8 flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-12 text-sm text-slate-500">
+                  <LoaderCircle size={24} className="animate-spin text-blue-600" />
+                  Loading financial insights...
+                </div>
+              }>
+                <FinancialAnalytics
+                  accounts={accounts}
+                  onViewHistory={() => setActivePage('Transaction History')}
+                />
+              </Suspense>
 
               <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
 
@@ -377,6 +452,9 @@ export default function DashboardPage() {
     </div>
   )
 }
+
+
+
 
 
 
