@@ -5,13 +5,38 @@
 ![Java](https://img.shields.io/badge/Java-25-orange)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.4-brightgreen)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-blue)
-![Tests](https://img.shields.io/badge/Automated%20Tests-96%20Passed-brightgreen)
+![Tests](https://img.shields.io/badge/Automated%20Tests-111%20Passed-brightgreen)
 ![Security](https://img.shields.io/badge/Security-JWT-red)
 ![Build](https://img.shields.io/badge/Build-Maven-blue)
 ![React](https://img.shields.io/badge/React-19-61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4)
 ![CI](https://github.com/AkhilBuddhi22/bankcore/actions/workflows/ci.yml/badge.svg)
+
+## Live Demo
+
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-black)](https://bankcore-phi.vercel.app/)
+![Docker](https://img.shields.io/badge/Docker-Enabled-2496ED)
+![Render](https://img.shields.io/badge/Backend-Render-46E3B7)
+![Neon](https://img.shields.io/badge/Database-Neon-00E599)
+
+**Live Application:** https://bankcore-phi.vercel.app/
+
+**Backend Health:** https://bankcore-api.onrender.com/actuator/health
+
+**Application API Health:** https://bankcore-phi.vercel.app/api/health
+
+Visitors can register a demonstration customer account and
+explore account creation, deposits, withdrawals, fund transfers,
+transaction receipts and financial analytics.
+
+### Important Demo Information
+
+- This application is an educational banking simulation.
+- All balances and transactions represent simulated money.
+- Do not enter real banking information or sensitive personal data.
+- The backend uses free-tier cloud hosting and may experience cold-start delays.
+- Administrator access is restricted and credentials are not publicly distributed.
 
 ## Overview
 
@@ -67,6 +92,9 @@ All screenshots show fictional demonstration banking data.
 - Account ownership authorization
 - Request validation and standardized error responses
 - Environment-based credential configuration
+- Cloud authentication rate limiting
+- TLS-verified cloud database connections
+- Non-root Docker container execution
 
 ### Banking Operations
 
@@ -135,7 +163,7 @@ All screenshots show fictional demonstration banking data.
 
 ### Testing and DevOps
 
-- 96 passing automated tests
+- 111 passing automated tests
 - JUnit and Mockito unit testing
 - MockMvc REST API security testing
 - PostgreSQL integration testing
@@ -167,6 +195,10 @@ All screenshots show fictional demonstration banking data.
 | Build Tool | Maven |
 | CI | GitHub Actions |
 | Version Control | Git |
+| Containerization | Docker |
+| Backend Hosting | Render |
+| Frontend Hosting | Vercel |
+| Cloud Database | Neon PostgreSQL |
 
 ## System Architecture
 
@@ -188,6 +220,46 @@ flowchart TD
     R --> DB[(PostgreSQL 18)]
     C --> E[Global Exception Handler]
 ```
+
+## Cloud Deployment Architecture
+
+```mermaid
+flowchart TD
+    U[Web Browser] -->|HTTPS| V[Vercel React Frontend]
+    V -->|API Proxy| R[Render Docker Container]
+    R --> S[Spring Security and JWT]
+    S --> C[REST Controllers]
+    C --> T[Transaction and Audit Services]
+    T -->|TLS JDBC| N[(Neon PostgreSQL)]
+    G[GitHub Main Branch] --> CI[GitHub Actions CI]
+    G -->|Automatic Deployment| V
+    G -->|Automatic Deployment| R
+```
+
+| Component | Deployment |
+|---|---|
+| Frontend | Vercel |
+| Backend | Render Docker Web Service |
+| Database | Neon PostgreSQL |
+| Deployment Branch | main |
+| Backend Profile | cloud |
+| Container Runtime | Eclipse Temurin Java 25 |
+
+### Cloud Security and Reliability
+
+- Environment-based database credentials and JWT signing secret.
+- TLS-verified PostgreSQL connections.
+- Non-root Docker runtime.
+- Multi-stage Docker build.
+- Cloud-specific authentication rate limiting.
+- Restricted public actuator exposure.
+- Swagger and OpenAPI disabled in the cloud profile.
+- Frontend server readiness indicator with retry handling.
+- Persistent database storage across backend redeployments.
+
+GitHub Actions validates backend and frontend builds.
+Render and Vercel independently handle automatic deployments
+from the main branch.
 
 ## Database Design
 
@@ -294,7 +366,9 @@ while conflicting reuse of the same key is rejected.
 | REST API Security | 14 |
 | Application Context | 3 |
 | PostgreSQL Integration | 13 |
-| Total | 96 |
+| Authentication Rate Limiter | 9 |
+| Authentication Rate Limit Filter | 6 |
+| **Total** | **111** |
 
 - Failures: 0
 - Errors: 0
@@ -447,14 +521,53 @@ The GitHub Actions workflow defines two independent jobs.
 | PostgreSQL test service | Reproducible npm installation |
 | Temporary JWT secret | Dependency audit |
 | Maven clean verify | ESLint validation |
-| 96 automated backend tests | TypeScript and Vite build |
+| 111 automated backend tests | TypeScript and Vite build |
 | JAR and test report artifacts | Frontend build artifact |
 
 The workflow runs on pushes and pull requests targeting main,
 and supports manual execution.
 
-This pipeline provides continuous integration, not automated
-production deployment.
+GitHub Actions provides continuous integration.
+Render and Vercel independently deploy from the main branch.
+
+## Cloud Deployment Configuration
+
+### Backend - Render
+
+- Runtime: Docker
+- Deployment branch: main
+- Dockerfile: repository root
+- Spring profile: cloud
+- Health check: /actuator/health
+- Port: supplied by the hosting platform
+
+Required environment variables:
+
+| Variable | Purpose |
+|---|---|
+| DB_URL | PostgreSQL JDBC connection URL |
+| DB_USERNAME | Database username |
+| DB_PASSWORD | Database password |
+| JWT_SECRET | Base64-encoded JWT signing secret |
+
+### Database - Neon
+
+- Managed PostgreSQL database
+- TLS-verified JDBC connection
+- Persistent storage independent of backend redeployments
+- HikariCP connection pooling
+
+### Frontend - Vercel
+
+- Framework: Vite
+- Root directory: frontend
+- Build command: npm run build
+- Output directory: dist
+- Deployment branch: main
+- API routing and SPA fallback configured in vercel.json
+
+Cloud credentials are configured through hosting environment
+variables and must never be committed to version control.
 
 ## Project Structure
 
@@ -492,6 +605,8 @@ bankcore/
 |   `-- test/
 |       |-- java/
 |       `-- resources/
+|-- Dockerfile
+|-- .dockerignore
 |-- pom.xml
 |-- mvnw
 |-- mvnw.cmd
@@ -502,27 +617,32 @@ bankcore/
 
 - Educational banking simulation, not a production banking system.
 - No real payment gateway or external banking integration.
+- Free-tier cloud hosting may introduce cold-start delays and resource limits.
 - Customer-level locking trades parallelism for consistency.
 - Audit records are not cryptographically tamper-proof.
 - Failed transaction auditing is limited to handled business errors.
 - No refresh token or token revocation mechanism.
-- Hibernate schema updates are intended for local development.
-- No production deployment or formal security certification.
+- Hibernate schema updates are used instead of versioned database migrations.
+- Authentication rate limiting is instance-local and operation-based, not distributed or per-client.
 - Frontend synchronization uses periodic polling rather than server push.
 - Transaction recovery is limited to the current browser tab session.
 - Transaction history search applies to the loaded page.
 - Browser-side numeric calculations have precision limitations for very large balances.
-- Comprehensive backend vulnerability scanning and accessibility testing remain future work.
+- Dependency scanning does not replace comprehensive security testing.
+- No formal security certification, load testing or accessibility certification.
 
 ## Future Improvements
 
 - Automated browser end-to-end testing
 - Flyway database migrations
-- Refresh token management
-- Rate limiting and enhanced security monitoring
-- Docker-based deployment
+- Refresh token management and token revocation
+- Distributed rate limiting using Redis
+- Enhanced security monitoring and container vulnerability scanning
 - Prometheus and Grafana observability
 - Load testing and code coverage reporting
+- WebSocket or server-sent event synchronization
+- Improved accessibility testing
+- Deployment health gates and automated rollback
 
 ## Author
 
