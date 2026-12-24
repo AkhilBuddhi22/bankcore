@@ -50,3 +50,13 @@ application-local.properties
 *.keystore
 *.crt
 *.cer
+
+# Database backups and exports
+*.dump
+*.backup
+*.sql.gz
+*.hprof
+
+# Cloud-specific local credentials
+application-cloud-local.properties
+.vercel/

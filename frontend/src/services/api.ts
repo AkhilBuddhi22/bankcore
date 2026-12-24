@@ -6,7 +6,7 @@ let unauthorizedHandler: (() => void) | null = null
 
 export const api = axios.create({
   baseURL: '/api',
-  timeout: 15000,
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -58,6 +58,18 @@ api.interceptors.response.use(
 
 export function getApiError(error: unknown): string {
   if (axios.isAxiosError<ApiError>(error)) {
+    if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+      return 'The server is taking longer than expected. Please try again shortly.'
+    }
+
+    if (error.response?.status === 429) {
+      return 'Too many requests. Please wait before trying again.'
+    }
+
+    if ([502, 503, 504].includes(error.response?.status ?? 0)) {
+      return 'The cloud server may be starting up. Please try again shortly.'
+    }
+
     if (!error.response) {
       return 'Unable to reach the server. Please try again.'
     }

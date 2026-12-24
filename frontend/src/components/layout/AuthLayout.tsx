@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, ShieldCheck, CheckCircle2 } from 'lucide-react'
 import Logo from '../ui/Logo'
 import BankCard from '../ui/BankCard'
+import ServerReadiness from '../ui/ServerReadiness'
 
 export default function AuthLayout({
   children,
@@ -78,6 +79,7 @@ export default function AuthLayout({
         </Link>
 
         <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center py-10">
+          <ServerReadiness />
           {children}
         </div>
 
